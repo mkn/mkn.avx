@@ -51,7 +51,7 @@ template<typename T>
 void test_unaligned_ops()
 {
     std::size_t constexpr n = 4 * 16 + 5;
-    auto const make = [&](T const base) {
+    auto const make         = [&](T const base) {
         std::vector<T> v(n + 1);
         for (std::size_t i = 0; i < v.size(); ++i)
             v[i] = base + T(i % 9);

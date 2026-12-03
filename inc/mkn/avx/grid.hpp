@@ -103,7 +103,7 @@ class Grid : public SpanT<T>
         // the first value of row (y, z) of the nested shape
         auto row(std::size_t const y, std::size_t const z) const
         {
-            auto const& s = real().shape();
+            auto const& s        = real().shape();
             std::size_t const ny = dimension > 1 ? s[1] : 1;
             return real().data() + m_offset[0] + (y + m_offset[1]) * s[0]
                    + (z + m_offset[2]) * s[0] * ny;
@@ -118,8 +118,8 @@ class Grid : public SpanT<T>
             for (std::size_t z = 0; z < m_shape[2]; ++z)
                 for (std::size_t y = 0; y < m_shape[1]; ++y)
                 {
-                    auto* p0 = this->row(y, z);
-                    auto* p1 = that.row(y, z);
+                    auto* p0      = this->row(y, z);
+                    auto* p1      = that.row(y, z);
                     std::size_t x = 0, n = m_shape[0];
                     if constexpr (!is_unaligned_span_v<SpanT<T>>)
                         for (; x < n and !(is_aligned(p0 + x) and is_aligned(p1 + x)); ++x)

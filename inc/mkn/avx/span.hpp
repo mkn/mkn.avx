@@ -458,16 +458,14 @@ public:
     }
     // this = a * b + c
     template<typename T0, typename T1, typename T2>
-    void inline fma(UnSpan<T0, N> const& a, UnSpan<T1, N> const& b,
-                    UnSpan<T2, N> const& c) noexcept
+    void inline fma(UnSpan<T0, N> const& a, UnSpan<T1, N> const& b, UnSpan<T2, N> const& c) noexcept
     {
         for (std::size_t i = 0; i < this->batches(); ++i)
         {
             auto const idx = i * N;
-            unaligned_store(&this->span[idx],
-                            mkn::avx::fma(unaligned_load<R, N>(&a.span[idx]),
-                                          unaligned_load<R, N>(&b.span[idx]),
-                                          unaligned_load<R, N>(&c.span[idx])));
+            unaligned_store(&this->span[idx], mkn::avx::fma(unaligned_load<R, N>(&a.span[idx]),
+                                                            unaligned_load<R, N>(&b.span[idx]),
+                                                            unaligned_load<R, N>(&c.span[idx])));
         }
         for (std::size_t i = this->modulo_leftover_idx(); i < this->size(); ++i)
             this->span[i] = a.span[i] * b.span[i] + c.span[i];
