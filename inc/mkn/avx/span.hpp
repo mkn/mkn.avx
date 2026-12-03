@@ -399,6 +399,10 @@ class UnSpan : public AsymmetricSpan<T, _N>
     using Super = AsymmetricSpan<T, _N>;
     using R     = std::decay_t<T>;
 
+    // the other instantiations' values: a const right hand side, UnSpan<T const>
+    template<typename, std::size_t>
+    friend class UnSpan;
+
 public:
     using Super::N;
     using AVX_t = mkn::avx::UnType<R, N>;
