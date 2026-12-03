@@ -76,83 +76,61 @@ class Grid : public SpanT<T>
         std::array<std::size_t, 3> m_shape{1, 1, 1};
         T* m_data = nullptr;
 
-        template<typename NestedGrid_t>
-        void operator*=(NestedGrid_t const& that)
-        {
-            assert(this->shape() == that.shape());
-
-            for (std::size_t z = m_offset[2]; z < m_shape[2] + m_offset[2]; ++z)
-            {
-                for (std::size_t y = m_offset[1]; y < m_shape[1] + m_offset[1]; ++y)
-                {
-                    std::uint32_t const z_offset = z * real().shape()[0] * real().shape()[1];
-                    std::uint32_t const y_offset = y * real().shape()[0];
-                    std::uint32_t x_pos          = m_offset[0];
-                    auto rem_x                   = m_shape[0];
-
-                    while (x_pos <= m_shape[0])
-                    {
-                        std::uint32_t const place = x_pos + y_offset + z_offset;
-                        auto p0                   = &this->real().data()[place];
-                        auto const p1             = &that.real().data()[place];
-                        bool const are_aligned    = is_aligned(p0) and is_aligned(p1);
-                        if (are_aligned)
-                        {
-                            SpanT<T> span0{p0, rem_x};
-                            SpanT<const T> span1{p1, rem_x};
-                            span0 *= span1;
-                            break;
-                        }
-                        else
-                        {
-                            *p0 *= *p1;
-                        }
-
-                        ++x_pos;
-                        --rem_x;
-                    }
-                }
-            }
-        };
-
+        // this op= that over the nested shape (the same for both); each operand's rows from its
+        //  own grid's shape and its own offsets, so the grids may differ in shape (e.g. one a
+        //  value longer per row) and in alignment
         template<typename NestedGrid_t>
         void operator+=(NestedGrid_t const& that)
         {
+            rows_(that, [](auto& a, auto const& b) { a += b; });
+        }
+        template<typename NestedGrid_t>
+        void operator-=(NestedGrid_t const& that)
+        {
+            rows_(that, [](auto& a, auto const& b) { a -= b; });
+        }
+        template<typename NestedGrid_t>
+        void operator*=(NestedGrid_t const& that)
+        {
+            rows_(that, [](auto& a, auto const& b) { a *= b; });
+        }
+        template<typename NestedGrid_t>
+        void operator/=(NestedGrid_t const& that)
+        {
+            rows_(that, [](auto& a, auto const& b) { a /= b; });
+        }
+
+        // the first value of row (y, z) of the nested shape
+        auto row(std::size_t const y, std::size_t const z) const
+        {
+            auto const& s = real().shape();
+            std::size_t const ny = dimension > 1 ? s[1] : 1;
+            return real().data() + m_offset[0] + (y + m_offset[1]) * s[0]
+                   + (z + m_offset[2]) * s[0] * ny;
+        }
+
+        template<typename NestedGrid_t>
+        void rows_(NestedGrid_t const& that, auto const op)
+        {
             assert(this->shape() == that.shape());
+            using T1 = std::remove_pointer_t<decltype(that.row(0, 0))>;
 
-            for (std::size_t z = m_offset[2]; z < m_shape[2] + m_offset[2]; ++z)
-            {
-                for (std::size_t y = m_offset[1]; y < m_shape[1] + m_offset[1]; ++y)
+            for (std::size_t z = 0; z < m_shape[2]; ++z)
+                for (std::size_t y = 0; y < m_shape[1]; ++y)
                 {
-                    std::uint32_t const z_offset = z * real().shape()[0] * real().shape()[1];
-                    std::uint32_t const y_offset = y * real().shape()[0];
-                    std::uint32_t x_pos          = m_offset[0];
-                    auto rem_x                   = m_shape[0];
-
-                    while (x_pos <= m_shape[0])
+                    auto* p0 = this->row(y, z);
+                    auto* p1 = that.row(y, z);
+                    std::size_t x = 0, n = m_shape[0];
+                    if constexpr (!is_unaligned_span_v<SpanT<T>>)
+                        for (; x < n and !(is_aligned(p0 + x) and is_aligned(p1 + x)); ++x)
+                            op(p0[x], p1[x]); // until both aligned: never, when they differ
+                    if (x < n)
                     {
-                        std::uint32_t const place = x_pos + y_offset + z_offset;
-                        auto p0                   = &this->real().data()[place];
-                        auto const p1             = &that.real().data()[place];
-                        bool const are_aligned    = is_aligned(p0) and is_aligned(p1);
-                        if (are_aligned)
-                        {
-                            SpanT<T> span0{p0, rem_x};
-                            SpanT<T const> span1{p1, rem_x};
-                            span0 += span1;
-                            break;
-                        }
-                        else
-                        {
-                            *p0 += *p1;
-                        }
-
-                        ++x_pos;
-                        --rem_x;
+                        SpanT<T> span0{p0 + x, n - x};
+                        op(span0, SpanT<T1>{p1 + x, n - x});
                     }
                 }
-            }
-        };
+        }
 
         auto& shape() const { return m_shape; }
         auto& real() { return m_real; }
@@ -198,6 +176,10 @@ public:
 // safe for any shape - row slices are handled via AsymmetricSpan's leftover pass
 template<typename T, std::size_t dimension = 1>
 using AsymmetricGrid = Grid<T, dimension, AsymmetricSpan>;
+
+// any shape, any alignment: unaligned loads, no scalar peel to an aligned start
+template<typename T, std::size_t dimension = 1>
+using UnGrid = Grid<T, dimension, UnSpan>;
 
 } // namespace mkn::avx
 
