@@ -129,6 +129,28 @@ void grid_shapes_differ()
     run([](auto a, auto b) { a /= b; }, [](auto& a, auto b) { a /= b; });
 }
 
+// slice: regions of the same shape in grids whose rows differ by one value (the second's last
+//  value per row not in the region), at offset 0
+template<typename T, template<typename, std::size_t> typename Grid_t>
+void grid_slice_rows_differ()
+{
+    std::array<std::size_t, 3> const s0{10, 6, 5}, s1{11, 6, 5};
+    std::vector<T> v0(s0[0] * s0[1] * s0[2] + 1, 1), v1(s1[0] * s1[1] * s1[2] + 1);
+    for (std::size_t i = 0; i < v1.size(); ++i)
+        v1[i] = T(i);
+    auto want = v0;
+    for (std::size_t z = 0; z < s0[2]; ++z)
+        for (std::size_t y = 0; y < s0[1]; ++y)
+            for (std::size_t x = 0; x < s0[0]; ++x)
+                want[1 + x + y * s0[0] + z * s0[0] * s0[1]]
+                    += v1[1 + x + y * s1[0] + z * s1[0] * s1[1]];
+
+    Grid_t<T, 3> g0{v0.data() + 1, s0};
+    Grid_t<T const, 3> const g1{v1.data() + 1, s1};
+    g0.slice({0, 0, 0}, s0) += g1.slice({0, 0, 0}, s0);
+    MKN_KUL_TEST_CHECK(v0 == want);
+}
+
 template<typename T>
 void test()
 {
@@ -136,6 +158,8 @@ void test()
     grid_asymmetric<T>();
     grid_shapes_differ<T, mkn::avx::AsymmetricGrid>();
     grid_shapes_differ<T, mkn::avx::UnGrid>();
+    grid_slice_rows_differ<T, mkn::avx::AsymmetricGrid>();
+    grid_slice_rows_differ<T, mkn::avx::UnGrid>();
 }
 
 int main() noexcept

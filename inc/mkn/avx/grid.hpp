@@ -69,6 +69,17 @@ class Grid : public SpanT<T>
         {
             _set_shape();
         }
+        // a region of its own shape at offset (not centred: e.g. a row one value shorter)
+        NestedGrid(Grid_rt real, std::array<std::size_t, dimension> const offset,
+                   std::array<std::size_t, dimension> const shape)
+            : m_real{real}
+        {
+            for (std::size_t d = 0; d < dimension; ++d)
+            {
+                assert(offset[d] + shape[d] <= real.shape()[d]);
+                m_offset[d] = offset[d], m_shape[d] = shape[d];
+            }
+        }
 
 
         Grid_rt m_real;
@@ -164,6 +175,14 @@ public:
     {
         return NestedGrid{*this, m_offset};
     }
+
+    // the region of this shape at offset
+    auto slice(std::array<std::size_t, dimension> const offset,
+               std::array<std::size_t, dimension> const shape)
+    { return NestedGrid{*this, offset, shape}; }
+    auto slice(std::array<std::size_t, dimension> const offset,
+               std::array<std::size_t, dimension> const shape) const
+    { return NestedGrid{*this, offset, shape}; }
 
     auto& shape() const { return m_shape; }
     auto data() { return m_data; }
