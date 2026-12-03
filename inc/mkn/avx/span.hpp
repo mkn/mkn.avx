@@ -43,6 +43,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <array>
 #include <cstring>
 #include <algorithm>
+#include <type_traits>
 
 
 namespace mkn::avx
@@ -412,24 +413,108 @@ public:
     {
     }
 
+    // this op= that, value by value: unaligned loads and stores, the tail scalar
     template<typename T0>
     void inline operator+=(UnSpan<T0, N> const& that) noexcept
+    {
+        apply_([](auto& a, auto const& b) { a += b; }, that);
+    }
+    template<typename T0>
+    void inline operator-=(UnSpan<T0, N> const& that) noexcept
+    {
+        apply_([](auto& a, auto const& b) { a -= b; }, that);
+    }
+    template<typename T0>
+    void inline operator*=(UnSpan<T0, N> const& that) noexcept
+    {
+        apply_([](auto& a, auto const& b) { a *= b; }, that);
+    }
+    template<typename T0>
+    void inline operator/=(UnSpan<T0, N> const& that) noexcept
+    {
+        apply_([](auto& a, auto const& b) { a /= b; }, that);
+    }
+
+    // this = a op b
+    template<typename T0, typename T1>
+    void inline add(UnSpan<T0, N> const& a, UnSpan<T1, N> const& b) noexcept
+    {
+        set_([](auto& r, auto const& x, auto const& y) { r = x, r += y; }, a, b);
+    }
+    template<typename T0, typename T1>
+    void inline sub(UnSpan<T0, N> const& a, UnSpan<T1, N> const& b) noexcept
+    {
+        set_([](auto& r, auto const& x, auto const& y) { r = x, r -= y; }, a, b);
+    }
+    template<typename T0, typename T1>
+    void inline mul(UnSpan<T0, N> const& a, UnSpan<T1, N> const& b) noexcept
+    {
+        set_([](auto& r, auto const& x, auto const& y) { r = x, r *= y; }, a, b);
+    }
+    template<typename T0, typename T1>
+    void inline div(UnSpan<T0, N> const& a, UnSpan<T1, N> const& b) noexcept
+    {
+        set_([](auto& r, auto const& x, auto const& y) { r = x, r /= y; }, a, b);
+    }
+    // this = a * b + c
+    template<typename T0, typename T1, typename T2>
+    void inline fma(UnSpan<T0, N> const& a, UnSpan<T1, N> const& b, UnSpan<T2, N> const& c) noexcept
+    {
+        for (std::size_t i = 0; i < this->batches(); ++i)
+        {
+            auto const idx = i * N;
+            unaligned_store(&this->span[idx], mkn::avx::fma(unaligned_load<R, N>(&a.span[idx]),
+                                                            unaligned_load<R, N>(&b.span[idx]),
+                                                            unaligned_load<R, N>(&c.span[idx])));
+        }
+        for (std::size_t i = this->modulo_leftover_idx(); i < this->size(); ++i)
+            this->span[i] = a.span[i] * b.span[i] + c.span[i];
+    }
+
+    auto& operator[](std::size_t i) const noexcept { return this->span[i]; }
+    auto& operator[](std::size_t i) noexcept { return this->span[i]; }
+
+private:
+    template<typename T0>
+    void inline apply_(auto const op, UnSpan<T0, N> const& that) noexcept
     {
         for (std::size_t i = 0; i < this->batches(); ++i)
         {
             auto const idx = i * N;
             auto v0        = unaligned_load<R, N>(&this->span[idx]);
-            v0 += unaligned_load<R, N>(&that.span[idx]);
+            op(v0, unaligned_load<R, N>(&that.span[idx]));
             unaligned_store(&this->span[idx], v0);
         }
         for (std::size_t i = this->modulo_leftover_idx(); i < this->size(); ++i)
-            this->span[i] += that.span[i];
+            op(this->span[i], that.span[i]);
     }
-
-    auto& operator[](std::size_t i) const noexcept { return this->span[i]; }
-    auto& operator[](std::size_t i) noexcept { return this->span[i]; }
+    template<typename T0, typename T1>
+    void inline set_(auto const op, UnSpan<T0, N> const& a, UnSpan<T1, N> const& b) noexcept
+    {
+        for (std::size_t i = 0; i < this->batches(); ++i)
+        {
+            auto const idx = i * N;
+            auto v0        = unaligned_load<R, N>(&a.span[idx]);
+            op(v0, v0, unaligned_load<R, N>(&b.span[idx]));
+            unaligned_store(&this->span[idx], v0);
+        }
+        for (std::size_t i = this->modulo_leftover_idx(); i < this->size(); ++i)
+            op(this->span[i], a.span[i], b.span[i]);
+    }
 };
 
+
+// whether a span type loads unaligned (needs no aligned start)
+template<typename>
+struct is_unaligned_span : std::false_type
+{
+};
+template<typename T, std::size_t N>
+struct is_unaligned_span<UnSpan<T, N>> : std::true_type
+{
+};
+template<typename S>
+inline constexpr bool is_unaligned_span_v = is_unaligned_span<S>::value;
 
 
 } // namespace mkn::avx
