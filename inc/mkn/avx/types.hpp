@@ -34,7 +34,15 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // IWYU pragma: private, include "mkn/avx.hpp"
 // IWYU pragma: friend ".*mkn/avx/.*"
 
+// x86 intrinsics only on x86; elsewhere (e.g. aarch64) only the scalar
+// Type_<T, 1> path exists, which Options::N() selects when no AVX is active
+#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
+#define MKN_AVX_X86 1
 #include <immintrin.h> // avx
+#else
+#define MKN_AVX_X86 0
+#endif
+
 #include <cstdint>
 #include <utility>
 #include <cmath>
@@ -109,6 +117,8 @@ struct TypeDAO
     array_t array;
 };
 
+
+#if MKN_AVX_X86
 
 //////////////////// double ////////////////////
 template<>
@@ -380,6 +390,8 @@ struct Type_<std::int32_t, 8>
 //     // auto const static inline fma = _mm256_fmadd_ps;
 // };
 //////////////////// std::uint64_t ////////////////////
+
+#endif // MKN_AVX_X86
 
 
 
