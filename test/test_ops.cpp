@@ -195,7 +195,7 @@ int main() noexcept
     std::cout << __FILE__ << std::endl;
     mkn::avx::width<1>("scalar");
 // the widths mkn::avx enables (def.hpp): AVX implies SSE4.1, AVX2 here comes with FMA
-#if MKN_AVX_1_ACTIVE
+#if MKN_AVX_1_ACTIVE || MKN_AVX_NEON_ACTIVE
     mkn::avx::width<2>("double x2");
 #endif
 #if MKN_AVX_2_ACTIVE

@@ -72,6 +72,17 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #endif
 
 
+// ARM: NEON (Advanced SIMD) is part of every aarch64 CPU, with double lanes;
+// 128-bit registers: 2 double, 4 float, 4 int32 lanes
+#if defined(__aarch64__) && defined(__ARM_NEON) && !defined(MKN_AVX_NEON_ACTIVE)
+#define MKN_AVX_NEON_ACTIVE 1
+#endif
+
+#if !defined(MKN_AVX_NEON_ACTIVE)
+#define MKN_AVX_NEON_ACTIVE 0
+#endif
+
+
 namespace mkn::avx
 {
 class Exception : public kul::Exception
@@ -88,6 +99,7 @@ struct Options
     bool static constexpr AVX    = MKN_AVX_1_ACTIVE;
     bool static constexpr AVX2   = MKN_AVX_2_ACTIVE;
     bool static constexpr AVX512 = MKN_AVX_512_ACTIVE;
+    bool static constexpr NEON   = MKN_AVX_NEON_ACTIVE;
 
     template<typename AT>
     std::uint16_t static constexpr N()
@@ -102,6 +114,8 @@ struct Options
         else if constexpr (AVX2)
             return 256 / 8 / sizeof(T);
         else if constexpr (AVX)
+            return 128 / 8 / sizeof(T);
+        else if constexpr (NEON)
             return 128 / 8 / sizeof(T);
         else
             return 1;
@@ -118,6 +132,8 @@ struct Options
         else if constexpr (AVX2)
             return 32;
         else if constexpr (AVX)
+            return 16;
+        else if constexpr (NEON)
             return 16;
         else
             return 8;
