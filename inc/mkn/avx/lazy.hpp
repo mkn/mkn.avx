@@ -183,10 +183,20 @@ struct LazyEvaluator
         auto const& size = t.operands[0].a->size();
 
         if (fill)
-            std::copy(t.operands[0].a->data(), t.operands[0].a->data() + size, ret);
+            std::copy(t.v->data(), t.v->data() + size, ret);
 
         std::size_t tmp = 0;
-        auto do_avx     = [&](auto const& o, auto const& i) {
+#ifdef __cpp_lib_hardware_interference_size
+        std::size_t const cl_size = std::hardware_destructive_interference_size;
+#else
+        std::size_t constexpr cl_size = 64;
+#endif
+        // blocks of N per batch, so each op runs over a cache line before the next op
+        std::size_t const batch = std::max<std::size_t>(1, cl_size / sizeof(T) / N);
+        tmps.resize((t.operands.size() - 1) * batch);
+
+        // o: operand index, i: block index (element offset i * N), j: block within the batch
+        auto do_avx = [&](auto const& o, auto const& i, auto const& j) {
             std::size_t const off = i * N;
             assert(off < size);
 
@@ -200,11 +210,11 @@ struct LazyEvaluator
             {
                 if (use_tmp)
                 {
-                    Span_ct const pspan{tmps[op.prev->t].data(), N};
-                    Span_t tspan{tmps[tmp].data(), N};
+                    Span_ct const pspan{tmps[op.prev->t * batch + j].data(), N};
+                    Span_t tspan{tmps[tmp * batch + j].data(), N};
                     fns[op.op](tspan, a, pspan);
 
-                    op.t = tmp++;
+                    op.t = tmp;
                 }
                 else
                 {
@@ -214,7 +224,7 @@ struct LazyEvaluator
                     }
                     else
                     {
-                        Span_t tspan{tmps[op.prev->t].data(), N};
+                        Span_t tspan{tmps[op.prev->t * batch + j].data(), N};
                         fns[op.op](r, r, tspan);
                     }
                 }
@@ -223,10 +233,10 @@ struct LazyEvaluator
             {
                 if (use_tmp)
                 {
-                    Span_t tspan{tmps[tmp].data(), N};
+                    Span_t tspan{tmps[tmp * batch + j].data(), N};
                     fns[op.op](tspan, a, b);
 
-                    op.t = tmp++;
+                    op.t = tmp;
                 }
                 else
                 {
@@ -235,24 +245,27 @@ struct LazyEvaluator
             }
         };
 
-#ifdef __cpp_lib_hardware_interference_size
-        std::size_t const cl_size = std::hardware_destructive_interference_size;
-#else
-        std::size_t constexpr cl_size = 64;
-#endif
-
-        std::size_t const batch = cl_size / sizeof(T) / N;
-
-        std::size_t i = 0;
-        for (; i < size / N; i += batch, tmp = 0)
+        // run every op over blocks [i, i + nb), then move on; an op that makes a
+        // temporary takes the next tmp slot for the whole batch
+        auto run = [&](std::size_t const i, std::size_t const nb) {
+            tmp = 0;
             for (std::size_t o = 0; o < t.operands.size(); ++o)
-                for (std::size_t j = 0; j < batch; ++j)
-                    do_avx(o, i + j);
+            {
+                for (std::size_t j = 0; j < nb; ++j)
+                    do_avx(o, i + j, j);
+                if (t.operands[o].a != t.v)
+                    ++tmp;
+            }
+        };
 
+        std::size_t const blocks = size / N;
+        std::size_t i            = 0;
+        for (; i + batch <= blocks; i += batch)
+            run(i, batch);
+        if (i < blocks)
+            run(i, blocks - i);
         if (size % N != 0)
-            for (; i < size / N + 1; i += batch, tmp = 0)
-                for (std::size_t o = 0; o < t.operands.size(); ++o)
-                    do_avx(o, i);
+            run(blocks, 1); // partial last block, as before
     }
 
 
