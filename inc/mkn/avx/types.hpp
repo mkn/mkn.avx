@@ -338,10 +338,14 @@ struct Type_<std::int32_t, 4>
     auto const static inline sub   = [](auto&&... v) { return _mm_sub_epi32(v...); };
     auto const static inline store
         = [](std::int32_t* p, auto const& v) { _mm_store_si128(reinterpret_cast<__m128i*>(p), v); };
-    // no integer division instruction: an error only where used
-    auto const static inline div = [](auto&&... v) {
-        static_assert(sizeof...(v) == 0, "mkn::avx: no int32 lane division");
-        return __m128i{};
+    // no integer division instruction: lane by lane
+    auto const static inline div = [](__m128i const& a, __m128i const& b) {
+        alignas(16) std::int32_t x[4], y[4];
+        _mm_store_si128(reinterpret_cast<__m128i*>(x), a);
+        _mm_store_si128(reinterpret_cast<__m128i*>(y), b);
+        for (std::size_t i = 0; i < 4; ++i)
+            x[i] /= y[i];
+        return _mm_load_si128(reinterpret_cast<__m128i const*>(x));
     };
     auto const static inline unaligned_load = [](std::int32_t const* p) {
         return _mm_loadu_si128(reinterpret_cast<__m128i const*>(p));
@@ -362,10 +366,14 @@ struct Type_<std::int32_t, 8>
     auto const static inline store = [](std::int32_t* p, auto const& v) {
         _mm256_store_si256(reinterpret_cast<__m256i*>(p), v);
     };
-    // no integer division instruction: an error only where used
-    auto const static inline div = [](auto&&... v) {
-        static_assert(sizeof...(v) == 0, "mkn::avx: no int32 lane division");
-        return __m256i{};
+    // no integer division instruction: lane by lane
+    auto const static inline div = [](__m256i const& a, __m256i const& b) {
+        alignas(32) std::int32_t x[8], y[8];
+        _mm256_store_si256(reinterpret_cast<__m256i*>(x), a);
+        _mm256_store_si256(reinterpret_cast<__m256i*>(y), b);
+        for (std::size_t i = 0; i < 8; ++i)
+            x[i] /= y[i];
+        return _mm256_load_si256(reinterpret_cast<__m256i const*>(x));
     };
     auto const static inline unaligned_load = [](std::int32_t const* p) {
         return _mm256_loadu_si256(reinterpret_cast<__m256i const*>(p));
@@ -409,13 +417,13 @@ struct Type_<std::int32_t, 8>
 template<>
 struct Type_<double, 2>
 {
-    using internal_type                      = float64x2_t;
-    auto const static inline add             = [](auto const& a, auto const& b) { return vaddq_f64(a, b); };
-    auto const static inline sub             = [](auto const& a, auto const& b) { return vsubq_f64(a, b); };
-    auto const static inline mul             = [](auto const& a, auto const& b) { return vmulq_f64(a, b); };
-    auto const static inline div             = [](auto const& a, auto const& b) { return vdivq_f64(a, b); };
-    auto const static inline store           = [](double* p, auto const& v) { vst1q_f64(p, v); };
-    auto const static inline set_v           = [](double const v) { return vdupq_n_f64(v); };
+    using internal_type            = float64x2_t;
+    auto const static inline add   = [](auto const& a, auto const& b) { return vaddq_f64(a, b); };
+    auto const static inline sub   = [](auto const& a, auto const& b) { return vsubq_f64(a, b); };
+    auto const static inline mul   = [](auto const& a, auto const& b) { return vmulq_f64(a, b); };
+    auto const static inline div   = [](auto const& a, auto const& b) { return vdivq_f64(a, b); };
+    auto const static inline store = [](double* p, auto const& v) { vst1q_f64(p, v); };
+    auto const static inline set_v = [](double const v) { return vdupq_n_f64(v); };
     auto const static inline unaligned_load  = [](double const* p) { return vld1q_f64(p); };
     auto const static inline unaligned_store = [](double* p, auto const& v) { vst1q_f64(p, v); };
     // a * b + c, fused: vfmaq(c, a, b) is c + a * b
@@ -431,9 +439,8 @@ struct Type_<double, 2>
         = [](mask_type const& a, mask_type const& b) { return vandq_u64(a, b); };
     auto const static inline mask_or
         = [](mask_type const& a, mask_type const& b) { return vorrq_u64(a, b); };
-    auto const static inline any = [](mask_type const& m) {
-        return vmaxvq_u32(vreinterpretq_u32_u64(m)) != 0;
-    };
+    auto const static inline any
+        = [](mask_type const& m) { return vmaxvq_u32(vreinterpretq_u32_u64(m)) != 0; };
     auto const static inline select
         = [](mask_type const& m, auto const& a, auto const& b) { return vbslq_f64(m, a, b); };
     // masked: a false lane neither reads nor writes memory, loads 0
@@ -459,13 +466,13 @@ struct Type_<double, 2>
 template<>
 struct Type_<float, 4>
 {
-    using internal_type                      = float32x4_t;
-    auto const static inline add             = [](auto const& a, auto const& b) { return vaddq_f32(a, b); };
-    auto const static inline sub             = [](auto const& a, auto const& b) { return vsubq_f32(a, b); };
-    auto const static inline mul             = [](auto const& a, auto const& b) { return vmulq_f32(a, b); };
-    auto const static inline div             = [](auto const& a, auto const& b) { return vdivq_f32(a, b); };
-    auto const static inline store           = [](float* p, auto const& v) { vst1q_f32(p, v); };
-    auto const static inline set_v           = [](float const v) { return vdupq_n_f32(v); };
+    using internal_type            = float32x4_t;
+    auto const static inline add   = [](auto const& a, auto const& b) { return vaddq_f32(a, b); };
+    auto const static inline sub   = [](auto const& a, auto const& b) { return vsubq_f32(a, b); };
+    auto const static inline mul   = [](auto const& a, auto const& b) { return vmulq_f32(a, b); };
+    auto const static inline div   = [](auto const& a, auto const& b) { return vdivq_f32(a, b); };
+    auto const static inline store = [](float* p, auto const& v) { vst1q_f32(p, v); };
+    auto const static inline set_v = [](float const v) { return vdupq_n_f32(v); };
     auto const static inline unaligned_load  = [](float const* p) { return vld1q_f32(p); };
     auto const static inline unaligned_store = [](float* p, auto const& v) { vst1q_f32(p, v); };
     auto const static inline fma
@@ -477,9 +484,24 @@ struct Type_<float, 4>
 template<>
 struct Type_<std::int16_t, 8>
 {
-    using internal_type          = int16x8_t;
-    auto const static inline add = [](auto const& a, auto const& b) { return vaddq_s16(a, b); };
-    auto const static inline sub = [](auto const& a, auto const& b) { return vsubq_s16(a, b); };
+    using internal_type            = int16x8_t;
+    auto const static inline add   = [](auto const& a, auto const& b) { return vaddq_s16(a, b); };
+    auto const static inline sub   = [](auto const& a, auto const& b) { return vsubq_s16(a, b); };
+    auto const static inline mul   = [](auto const& a, auto const& b) { return vmulq_s16(a, b); };
+    auto const static inline set_v = [](std::int16_t const v) { return vdupq_n_s16(v); };
+    auto const static inline store = [](std::int16_t* p, auto const& v) { vst1q_s16(p, v); };
+    // no integer division instruction: lane by lane
+    auto const static inline div = [](int16x8_t const& a, int16x8_t const& b) {
+        std::int16_t x[8], y[8];
+        vst1q_s16(x, a);
+        vst1q_s16(y, b);
+        for (std::size_t i = 0; i < 8; ++i)
+            x[i] /= y[i];
+        return vld1q_s16(x);
+    };
+    auto const static inline unaligned_load = [](std::int16_t const* p) { return vld1q_s16(p); };
+    auto const static inline unaligned_store
+        = [](std::int16_t* p, auto const& v) { vst1q_s16(p, v); };
 };
 //////////////////// std::int16_t ////////////////////
 
@@ -493,13 +515,18 @@ struct Type_<std::int32_t, 4>
     auto const static inline mul   = [](auto const& a, auto const& b) { return vmulq_s32(a, b); };
     auto const static inline set_v = [](std::int32_t const v) { return vdupq_n_s32(v); };
     auto const static inline store = [](std::int32_t* p, auto const& v) { vst1q_s32(p, v); };
-    // no integer division instruction: an error only where used
-    auto const static inline div = [](auto&&... v) {
-        static_assert(sizeof...(v) == 0, "mkn::avx: no int32 lane division");
-        return int32x4_t{};
+    // no integer division instruction: lane by lane
+    auto const static inline div = [](int32x4_t const& a, int32x4_t const& b) {
+        std::int32_t x[4], y[4];
+        vst1q_s32(x, a);
+        vst1q_s32(y, b);
+        for (std::size_t i = 0; i < 4; ++i)
+            x[i] /= y[i];
+        return vld1q_s32(x);
     };
-    auto const static inline unaligned_load  = [](std::int32_t const* p) { return vld1q_s32(p); };
-    auto const static inline unaligned_store = [](std::int32_t* p, auto const& v) { vst1q_s32(p, v); };
+    auto const static inline unaligned_load = [](std::int32_t const* p) { return vld1q_s32(p); };
+    auto const static inline unaligned_store
+        = [](std::int32_t* p, auto const& v) { vst1q_s32(p, v); };
 };
 //////////////////// std::int32_t ////////////////////
 

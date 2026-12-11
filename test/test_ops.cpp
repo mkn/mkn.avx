@@ -170,6 +170,11 @@ void int32s(std::size_t const offset)
     unaligned_store(j.data(), vj);
     for (std::size_t l = 0; l < N; ++l)
         check(j[l] == i[l] + 3, "int32 add", l);
+
+    unaligned_store(i.data(),
+                    Type<std::int32_t, N>{vj} / Type<std::int32_t, N>{load<std::int32_t, N>(3)});
+    for (std::size_t l = 0; l < N; ++l)
+        check(i[l] == j[l] / 3, "int32 div", l); // lane by lane, truncating
 }
 
 template<std::size_t N>

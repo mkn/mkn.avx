@@ -264,8 +264,11 @@ struct LazyEvaluator
             run(i, batch);
         if (i < blocks)
             run(i, blocks - i);
+        // the partial last block runs N wide: vectors from AlignedAllocator<T, ALIGN()> are
+        // allocated to a multiple of ALIGN(), itself a multiple of N * sizeof(T): its lanes stay in
+        // the allocation
         if (size % N != 0)
-            run(blocks, 1); // partial last block, as before
+            run(blocks, 1);
     }
 
 
