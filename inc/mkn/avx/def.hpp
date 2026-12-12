@@ -161,7 +161,9 @@ inline constexpr auto is_aligned_allocator_v = is_aligned_allocator<T, N>::value
 
 template<typename T, std::uint16_t ALIGN = Options::ALIGN()>
 bool is_aligned_pointer(T* t)
-{ return (0 == (((std::size_t)(t)) % ALIGN)); }
+{
+    return (0 == (((std::size_t)(t)) % ALIGN));
+}
 
 
 } /* namespace mkn::avx */
