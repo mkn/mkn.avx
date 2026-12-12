@@ -175,6 +175,17 @@ void int32s(std::size_t const offset)
                     Type<std::int32_t, N>{vj} / Type<std::int32_t, N>{load<std::int32_t, N>(3)});
     for (std::size_t l = 0; l < N; ++l)
         check(i[l] == j[l] / 3, "int32 div", l); // lane by lane, truncating
+
+    // a 0 or -1 lane (as a lazy expression's padding may hold) gives 0 or the wrapped negation
+    std::array<std::int32_t, N> d;
+    for (std::size_t l = 0; l < N; ++l)
+        d[l] = l % 2 ? 0 : -1;
+    j[0] = std::numeric_limits<std::int32_t>::min();
+    unaligned_store(i.data(),
+                    Type<std::int32_t, N>{unaligned_load<std::int32_t, N>(j.data())}
+                        / Type<std::int32_t, N>{unaligned_load<std::int32_t, N>(d.data())});
+    for (std::size_t l = 0; l < N; ++l)
+        check(i[l] == detail::lane_div(j[l], d[l]), "int32 div by 0 and -1", l);
 }
 
 template<std::size_t N>
@@ -198,6 +209,10 @@ void width(char const* const name)
 int main() noexcept
 {
     std::cout << __FILE__ << std::endl;
+    using mkn::avx::detail::lane_div;
+    auto constexpr imin = std::numeric_limits<std::int32_t>::min();
+    MKN_KUL_TEST_CHECK(lane_div(7, 2) == 3 and lane_div(-7, 2) == -3 and lane_div(5, 0) == 0
+                       and lane_div(imin, -1) == imin and lane_div(4, -1) == -4);
     mkn::avx::width<1>("scalar");
 // the widths mkn::avx enables (def.hpp): AVX implies SSE4.1, AVX2 here comes with FMA
 #if MKN_AVX_1_ACTIVE || MKN_AVX_NEON_ACTIVE

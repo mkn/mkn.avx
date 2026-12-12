@@ -53,9 +53,26 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #endif
 
 #include <cstdint>
+#include <type_traits>
 #include <utility>
 #include <cmath>
 #include <cstddef>
+
+namespace mkn::avx::detail
+{
+// an integer lane of a division: lanes past a vector's end (a lazy expression's last block) hold
+// the allocation's padding, so neither x / 0 nor INT_MIN / -1 may trap; x / -1 wraps
+template<typename I>
+constexpr I lane_div(I const x, I const y) noexcept
+{
+    using U = std::make_unsigned_t<I>;
+    if (y == 0)
+        return 0;
+    if (y == -1)
+        return static_cast<I>(U{0} - static_cast<U>(x));
+    return x / y;
+}
+} // namespace mkn::avx::detail
 
 namespace mkn::avx
 {
@@ -344,7 +361,7 @@ struct Type_<std::int32_t, 4>
         _mm_store_si128(reinterpret_cast<__m128i*>(x), a);
         _mm_store_si128(reinterpret_cast<__m128i*>(y), b);
         for (std::size_t i = 0; i < 4; ++i)
-            x[i] /= y[i];
+            x[i] = detail::lane_div(x[i], y[i]);
         return _mm_load_si128(reinterpret_cast<__m128i const*>(x));
     };
     auto const static inline unaligned_load = [](std::int32_t const* p) {
@@ -372,7 +389,7 @@ struct Type_<std::int32_t, 8>
         _mm256_store_si256(reinterpret_cast<__m256i*>(x), a);
         _mm256_store_si256(reinterpret_cast<__m256i*>(y), b);
         for (std::size_t i = 0; i < 8; ++i)
-            x[i] /= y[i];
+            x[i] = detail::lane_div(x[i], y[i]);
         return _mm256_load_si256(reinterpret_cast<__m256i const*>(x));
     };
     auto const static inline unaligned_load = [](std::int32_t const* p) {
@@ -496,7 +513,7 @@ struct Type_<std::int16_t, 8>
         vst1q_s16(x, a);
         vst1q_s16(y, b);
         for (std::size_t i = 0; i < 8; ++i)
-            x[i] /= y[i];
+            x[i] = detail::lane_div(x[i], y[i]);
         return vld1q_s16(x);
     };
     auto const static inline unaligned_load = [](std::int16_t const* p) { return vld1q_s16(p); };
@@ -521,7 +538,7 @@ struct Type_<std::int32_t, 4>
         vst1q_s32(x, a);
         vst1q_s32(y, b);
         for (std::size_t i = 0; i < 4; ++i)
-            x[i] /= y[i];
+            x[i] = detail::lane_div(x[i], y[i]);
         return vld1q_s32(x);
     };
     auto const static inline unaligned_load = [](std::int32_t const* p) { return vld1q_s32(p); };

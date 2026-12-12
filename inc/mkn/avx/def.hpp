@@ -113,9 +113,7 @@ struct Options
             return 512 / 8 / sizeof(T);
         else if constexpr (AVX2)
             return 256 / 8 / sizeof(T);
-        else if constexpr (AVX)
-            return 128 / 8 / sizeof(T);
-        else if constexpr (NEON)
+        else if constexpr (AVX or NEON) // 128-bit registers
             return 128 / 8 / sizeof(T);
         else
             return 1;
@@ -131,9 +129,7 @@ struct Options
             return 64;
         else if constexpr (AVX2)
             return 32;
-        else if constexpr (AVX)
-            return 16;
-        else if constexpr (NEON)
+        else if constexpr (AVX or NEON)
             return 16;
         else
             return 8;
@@ -156,9 +152,7 @@ inline constexpr auto is_aligned_allocator_v = is_aligned_allocator<T, N>::value
 
 template<typename T, std::uint16_t ALIGN = Options::ALIGN()>
 bool is_aligned_pointer(T* t)
-{
-    return (0 == (((std::size_t)(t)) % ALIGN));
-}
+{ return (0 == (((std::size_t)(t)) % ALIGN)); }
 
 
 } /* namespace mkn::avx */
