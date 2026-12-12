@@ -102,8 +102,9 @@ constexpr bool nested_is(auto const& s, auto const& o, auto const& n)
 template<typename T, template<typename, std::size_t> typename Grid_t>
 void grid_shapes_differ()
 {
-    std::array<std::size_t, 3> constexpr s0{13, 10, 9}, s1{11, 10, 9}, o0{2, 1, 1}, o1{1, 1, 1};
-    std::array<std::size_t, 3> constexpr n{9, 8, 7}; // s - 2 * o, the same for both
+    static constexpr std::array<std::size_t, 3> s0{13, 10, 9}, s1{11, 10, 9}, o0{2, 1, 1},
+        o1{1, 1, 1};
+    static constexpr std::array<std::size_t, 3> n{9, 8, 7}; // s - 2 * o, the same for both
     static_assert(nested_is(s0, o0, n) and nested_is(s1, o1, n));
     auto const at = [](auto const& s, auto const& o, std::size_t x, std::size_t y, std::size_t z) {
         return (x + o[0]) + (y + o[1]) * s[0] + (z + o[2]) * s[0] * s[1];
