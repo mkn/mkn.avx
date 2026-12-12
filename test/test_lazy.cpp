@@ -49,6 +49,15 @@ void fma3()
 
         MKN_KUL_TEST_CHECK(r.front() == 7 and r.back() == 7);
     }
+    { // fill: the output starts from the root value (l0), not the first op's operand (l1)
+        using DV = std::vector<double, mkn::kul::AlignedAllocator<double, Options::ALIGN()>>;
+        DV a0(N, 1), a1(N, 2), a2(N, 3), r(N, 0);
+        auto [l0, l1, l2] = lazy(a0, a1, a2);
+        auto&& lz         = l0 + l1 * l2;
+        LazyEvaluator<std::decay_t<decltype(lz)>>{lz}(r.data(), /*fill=*/true);
+
+        MKN_KUL_TEST_CHECK(r.front() == 7 and r.back() == 7);
+    }
 }
 
 void fma0()

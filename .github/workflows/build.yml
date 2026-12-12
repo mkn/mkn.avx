@@ -27,6 +27,22 @@ jobs:
         chmod +x mkn
         KLOG=5 ./mkn clean build test run -p test_all,b0,b1 -OtKda "-std=c++20" -l -pthread -g 0
 
+  # aarch64 musl: no AVX, so the scalar Type_<T, 1> path. In docker run, not
+  # container:, as the runner's node (checkout's) has no ARM musl build
+  alpine_arm:
+    runs-on: ubuntu-26.04-arm
+    steps:
+    - uses: actions/checkout@v4
+    - name: "Build/Test"
+      run: |
+        docker run --rm -e CURL_GET -e PATH_GET -e KLOG=5 -e MKN_GCC_PREFERRED=1 \
+          -v "$PWD:/w" -w /w alpine:latest sh -euc '
+          apk add --no-cache bash curl g++ git linux-headers
+          git config --global --add safe.directory "*"
+          $CURL_GET -o mkn ${PATH_GET}/mkn_alpine_arm
+          chmod +x mkn
+          ./mkn clean build test run -p test_all,b0,b1 -OtKda "-std=c++20" -l -pthread -g 0'
+
   windows:
     runs-on: windows-latest
     steps:

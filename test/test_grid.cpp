@@ -87,14 +87,25 @@ void grid_asymmetric()
     }
 }
 
-// grids of different shapes (rows 13 and 10 long) and offsets, so their rows are never aligned
+// s - 2 * o == n in every dimension: the nested region of shape s at offset o
+constexpr bool nested_is(auto const& s, auto const& o, auto const& n)
+{
+    for (std::size_t d = 0; d < std::size(n); ++d)
+        if (s[d] - 2 * o[d] != n[d])
+            return false;
+    return true;
+}
+
+// grids of different shapes (rows 13 and 11 long) and offsets, so their rows are never aligned
 //  together: every value of the nested region against a scalar reference, nothing outside it
 //  touched
 template<typename T, template<typename, std::size_t> typename Grid_t>
 void grid_shapes_differ()
 {
-    std::array<std::size_t, 3> const s0{13, 10, 9}, s1{10, 11, 9}, o0{2, 1, 1}, o1{0, 1, 1};
-    std::array<std::size_t, 3> const n{9, 8, 7}; // s - 2 * o, the same for both
+    static constexpr std::array<std::size_t, 3> s0{13, 10, 9}, s1{11, 10, 9}, o0{2, 1, 1},
+        o1{1, 1, 1};
+    static constexpr std::array<std::size_t, 3> n{9, 8, 7}; // s - 2 * o, the same for both
+    static_assert(nested_is(s0, o0, n) and nested_is(s1, o1, n));
     auto const at = [](auto const& s, auto const& o, std::size_t x, std::size_t y, std::size_t z) {
         return (x + o[0]) + (y + o[1]) * s[0] + (z + o[2]) * s[0] * s[1];
     };

@@ -72,6 +72,26 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #endif
 
 
+// x86 intrinsics (immintrin.h) only on x86; elsewhere (e.g. aarch64) NEON or only the scalar
+// Type_<T, 1>, which Options::N() selects when no instruction set is active
+#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
+#define MKN_AVX_X86 1
+#else
+#define MKN_AVX_X86 0
+#endif
+
+
+// ARM: NEON (Advanced SIMD) is part of every aarch64 CPU, with double lanes;
+// 128-bit registers: 2 double, 4 float, 4 int32 lanes
+#if defined(__aarch64__) && defined(__ARM_NEON) && !defined(MKN_AVX_NEON_ACTIVE)
+#define MKN_AVX_NEON_ACTIVE 1
+#endif
+
+#if !defined(MKN_AVX_NEON_ACTIVE)
+#define MKN_AVX_NEON_ACTIVE 0
+#endif
+
+
 namespace mkn::avx
 {
 class Exception : public kul::Exception
@@ -88,6 +108,7 @@ struct Options
     bool static constexpr AVX    = MKN_AVX_1_ACTIVE;
     bool static constexpr AVX2   = MKN_AVX_2_ACTIVE;
     bool static constexpr AVX512 = MKN_AVX_512_ACTIVE;
+    bool static constexpr NEON   = MKN_AVX_NEON_ACTIVE;
 
     template<typename AT>
     std::uint16_t static constexpr N()
@@ -101,7 +122,7 @@ struct Options
             return 512 / 8 / sizeof(T);
         else if constexpr (AVX2)
             return 256 / 8 / sizeof(T);
-        else if constexpr (AVX)
+        else if constexpr (AVX or NEON) // 128-bit registers
             return 128 / 8 / sizeof(T);
         else
             return 1;
@@ -117,7 +138,7 @@ struct Options
             return 64;
         else if constexpr (AVX2)
             return 32;
-        else if constexpr (AVX)
+        else if constexpr (AVX or NEON)
             return 16;
         else
             return 8;
