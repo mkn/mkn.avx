@@ -72,6 +72,15 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #endif
 
 
+// x86 intrinsics (immintrin.h) only on x86; elsewhere (e.g. aarch64) NEON or only the scalar
+// Type_<T, 1>, which Options::N() selects when no instruction set is active
+#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
+#define MKN_AVX_X86 1
+#else
+#define MKN_AVX_X86 0
+#endif
+
+
 // ARM: NEON (Advanced SIMD) is part of every aarch64 CPU, with double lanes;
 // 128-bit registers: 2 double, 4 float, 4 int32 lanes
 #if defined(__aarch64__) && defined(__ARM_NEON) && !defined(MKN_AVX_NEON_ACTIVE)
